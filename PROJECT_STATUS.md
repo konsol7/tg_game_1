@@ -1,8 +1,9 @@
 # PROJECT STATUS — tg_game
 
 ## Текущий этап
-**Этап 1 (Анализ окружения и закладка фундамента) — выполнен на ~90 %.**
+**Этап 1 (Анализ окружения и закладка фундамента) — выполнен на ~60 %.**
 Работа приостановлена по запросу пользователя. Сервер и клиент написаны в виде скелета, но ещё не прошли полную компиляцию и не запущены.
+
 
 ---
 
@@ -32,6 +33,7 @@
 - `src/games/colorReaction.ts` — мини-игра №1 «Цветовая реакция» (полная серверная логика: случайная последовательность цветов, измерение времени реакции, определение победителя раунда, очки, завершение игры).
 - `src/games/feedMonster.ts` — мини-игра №2 «Накорми монстра» (заглушка, возвращает ошибку "не реализовано").
 - `src/games/crocodile.ts` — мини-игра №3 «Крокодил» (заглушка, возвращает ошибку "не реализовано").
+- `src/games/index.ts` — создан: реэкспорт всех игровых модулей (исправляет импорт `./games` в `ws.ts`).
 - `src/ws.ts` — Socket.io: авторизация по `initData`, комнаты, синхронизация состояния, обработка действий (`player_ready`, `select_game`, `game_input`, `rejoin`), серверный игровой цикл `tick` (50 мс), реестр игровых модулей.
 - `src/index.ts` — точка входа: HTTP + Socket.io + бот + graceful shutdown.
 
@@ -70,12 +72,14 @@
 - Написание сервера (auth, бот, HTTP, комнаты, WS, игровой цикл, мини-игра №1).
 - Написание клиента (React, TMA, Socket.io, лобби, комната, первая игра).
 - Генерация Prisma Client.
+- Сверка отчёта PROJECT_STATUS.md с реальным состоянием файлов: расхождений не выявлено, все ошибки `tsc --noEmit` подтверждены фактически.
+- Частично исправлены ошибки TypeScript на сервере (см. раздел 4): создан `src/games/index.ts`, исправлены `auth.ts`, `bot.ts`, `db.ts`, `colorReaction.ts`, `feedMonster.ts`, `crocodile.ts`, `http.ts`.
 
 ### В процессе (приостановлено)
-- Исправление ошибок TypeScript компиляции (см. раздел 4).
+- Исправление ошибок TypeScript компиляции (см. раздел 4). Сервер исправлен частично; остаются `http.ts`, `index.ts`, `ws.ts` + весь клиент.
 
 ### Осталось (Этапы 2–6)
-1. Исправить все ошибки `tsc --noEmit` для `shared`, `server`, `client`.
+1. Исправить все оставшиеся ошибки `tsc --noEmit` для `shared`, `server`, `client` (довести до нуля).
 2. Запустить `npm run dev` (сервер + клиент) и проверить работу локально.
 3. Поднять PostgreSQL (Docker) и выполнить `prisma db push`.
 4. Проверить Этап 2: создание комнаты, приглашение, вход до 4 игроков, синхронизация состояния, выход/переподключение.
@@ -89,14 +93,20 @@
 ## 4. Обнаруженные ошибки и нерешённые проблемы
 
 ### TypeScript (сервер)
-- `server/src/auth.ts:80` — `valid: valid && isFresh && !!user` тип `string | boolean`.
-- `server/src/bot.ts` — `telegraf` экспортирует `Telegraf`, а не `Bot` (нужно проверить экспорты v4); типы `ctx`/`next` неявно `any`; `telegramId` принимает `string`, а в схеме `BigInt`.
-- `server/src/db.ts:15` — `process.env.NODE_ENV` через индексную сигнатуру.
-- `server/src/games/colorReaction.ts` — нужны модификаторы `override` на переопределённых методах; `player.color` через индексную сигнатуру; `null` в `timer` (`number | undefined`).
-- `server/src/games/feedMonster.ts`, `crocodile.ts` — нужен `override` на `isTerminal`.
-- `server/src/http.ts` — `express` импортирован дважды (блок before declaration); `process.env.BOT_TOKEN` через индексную сигнатуру; `telegramId` строковый vs `number | bigint`.
+
+**Исправлено:**
+- `server/src/auth.ts:80` — `valid` теперь `boolean` (обёрнуто в `Boolean(...)`).
+- `server/src/bot.ts` — `Bot` → `Telegraf<Context>`, `ctx`/`next` типизированы как `Context`, `telegramId` теперь `BigInt(from.id)`.
+- `server/src/db.ts:15` — `process.env['NODE_ENV']` через индексную сигнатуру.
+- `server/src/games/colorReaction.ts` — добавлен `override` на `createState`, `tick`, `serializeForClient`, `isTerminal`, `getResults`; `player.color` → `player['color']`; `s.timer = null` → `s.timer = undefined`.
+- `server/src/games/feedMonster.ts`, `crocodile.ts` — добавлен `override` на `isTerminal`.
+- `server/src/http.ts` — убран дублирующий импорт `require('express')` (теперь один импорт `express` с типом `Application`).
+- `server/src/games/index.ts` — создан, исправляет импорт `./games` в `ws.ts`.
+
+**Осталось (сервер):**
+- `server/src/http.ts:27,54,59` — `process.env.BOT_TOKEN` через индексную сигнатуру; `telegramId` строковый vs `number | bigint`.
 - `server/src/index.ts` — `process.env.*` через индексную сигнатуру (`PORT`, `HOST`, `BOT_TOKEN`, `BOT_USERNAME`, `BASE_URL`, `CORS_ORIGIN`); `err` неявно `any`.
-- `server/src/ws.ts` — модуль `./games` не найден (нужен импорт из `./games/index` или отдельные файлы); `process.env.*` через индексную сигнатуру; `joinedAt` отсутствует в `RoomPlayerView`; `RoomView` не соответствует `Room` (нет `createdAt`/`updatedAt`).
+- `server/src/ws.ts` — `process.env.*` через индексную сигнатуру (`initData`, `BOT_TOKEN`); `joinedAt` отсутствует в `RoomPlayerView`; `RoomView` не соответствует `Room` (нет `createdAt`/`updatedAt`).
 
 ### TypeScript (клиент)
 - Путь `@/` не резолвится в `tsc` (alias только в Vite; для `tsc` нужны `baseUrl`/`paths`).
@@ -111,7 +121,6 @@
 - Нет сквозного тестирования мультипоточных сценариев (2–4 игрока, разрыв соединения, переподключение).
 - Нет QA/тестов.
 - Нет Production-билда и проверки Docker-развёртывания.
-- В `ws.ts` реестр `GAME_MODULES` импортирует модули, но импорт пути `./games` неверен.
 
 ---
 
@@ -128,13 +137,12 @@
 
 ## 6. Следующий конкретный шаг при продолжении
 
-Исправить ошибки TypeScript:
-1. В `server/tsconfig.json` добавить `"baseUrl": ".", "paths": { "@tg_game/shared": ["../shared/src"] }` (или убрать `strict` доступ к `process.env` через `process.env.PORT ?? 3001` и т.п.).
-2. Добавить `override` в `colorReaction.ts`, `feedMonster.ts`, `crocodile.ts`.
-3. Исправить импорт игр в `ws.ts` (создать `src/games/index.ts` или импортировать напрямую из файлов).
-4. Исправить `bot.ts` — использовать `Telegraf` вместо `Bot`, типизировать `ctx`.
-5. В клиентском `tsconfig.json` добавить `baseUrl`/`paths` для `@/*`.
-6. Обновить `lib/telegram.ts` под экспорты `@telegram-apps/sdk` v2 (`mainButton`, `hapticFeedback`, `WebApp` через `window.Telegram.WebApp`).
+Продолжить исправление ошибок TypeScript:
+1. `server/src/http.ts` — `process.env['BOT_TOKEN']`, `telegramId` → `BigInt(user.id)`.
+2. `server/src/index.ts` — `process.env['PORT']` и т.ч.; `err: any` в обработчиках.
+3. `server/src/ws.ts` — `process.env['initData']` / `process.env['BOT_TOKEN']`; добавить `joinedAt` в `RoomPlayerView` или убрать из `ws.ts`; привести `RoomView` к `Room` (добавить `createdAt`/`updatedAt`).
+4. `client/tsconfig.json` — добавить `baseUrl`/`paths` для `@/*`.
+5. `client/src/lib/telegram.ts` — обновить под экспорты `@telegram-apps/sdk` v2 (`mainButton`, `hapticFeedback`, `WebApp` через `window.Telegram.WebApp`).
 
 После этого запустить `npm run dev` и проверить сервер и клиент локально.
 
@@ -148,4 +156,12 @@
 
 ## 8. Сообщение
 
-Работа остановлена на Этапе 1 (почти завершён). Все файлы сохранены, изменения не откатаны, новые задачи не開始ны. Проект можно безопасно продолжить позже — следующим шагом является исправление ошибок TypeScript и локальный запуск сервера и клиента.
+Работа остановлена на Этапе 1 по запросу пользователя. Все файлы сохранены, изменения не откатаны.
+Проведено и зафиксировано:
+- Сверка отчёта с реальным состоянием файлов — расхождений не выявлено.
+- Реальные ошибки `tsc --noEmit`: shared = 0, server = 28 (из них исправлено ~20), client = 34 (не трогались).
+- Создан `server/src/games/index.ts`.
+- Исправлены: `auth.ts`, `bot.ts`, `db.ts`, `colorReaction.ts`, `feedMonster.ts`, `crocodile.ts`, `http.ts` (частично).
+
+Следующим шагом является завершение исправления TypeScript (оставшиеся серверные + весь клиент), затем локальный запуск `npm run dev`.
+

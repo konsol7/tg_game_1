@@ -7,20 +7,20 @@
  * напрямую в эту комнату.
  */
 
-import { Bot, session } from 'telegraf';
+import { Telegraf, session, type Context } from 'telegraf';
 import prisma from './db';
 
 export function createBot(botToken: string, botUsername: string, baseUrl: string) {
-  const bot = new Bot(botToken);
+  const bot = new Telegraf<Context>(botToken);
 
   bot.use(session());
 
   // Регистрация/обновление пользователя при любом сообщении
-  bot.use(async (ctx, next) => {
+  bot.use(async (ctx: Context, next) => {
     const from = ctx.from;
     if (from) {
       await prisma.user.upsert({
-        where: { telegramId: String(from.id) },
+        where: { telegramId: BigInt(from.id) },
         update: {
           username: from.username ?? null,
           firstName: from.first_name,
@@ -28,7 +28,7 @@ export function createBot(botToken: string, botUsername: string, baseUrl: string
           photoUrl: null,
         },
         create: {
-          telegramId: String(from.id),
+          telegramId: BigInt(from.id),
           username: from.username ?? null,
           firstName: from.first_name,
           lastName: from.last_name ?? null,
@@ -39,7 +39,7 @@ export function createBot(botToken: string, botUsername: string, baseUrl: string
     return next();
   });
 
-  bot.command('start', async (ctx) => {
+  bot.command('start', async (ctx: Context) => {
     const payload = ctx.startPayload; // ID комнаты или undefined
     const miniAppUrl = `${baseUrl}/play`;
 
@@ -71,7 +71,7 @@ export function createBot(botToken: string, botUsername: string, baseUrl: string
   });
 
   // Обработка нажатия на инлайн-кнопку с Web App (для аналитики)
-  bot.on('web_app_data', (ctx) => {
+  bot.on('web_app_data', (ctx: Context) => {
     ctx.reply('Данные из Mini App получены.');
   });
 

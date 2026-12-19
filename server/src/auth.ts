@@ -54,7 +54,7 @@ export function verifyInitData(
     .digest('hex');
 
   const valid =
-    hash &&
+    Boolean(hash) &&
     timingSafeEqual(Buffer.from(hash), Buffer.from(calculatedHash));
 
   let user: VerifiedInitData['user'] = null as unknown as VerifiedInitData['user'];

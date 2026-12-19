@@ -41,7 +41,7 @@ export class CrocodileModule extends BaseGameModule {
     };
   }
 
-  isTerminal(state: GameRoomState): boolean {
+  override isTerminal(state: GameRoomState): boolean {
     return state.status === 'game_over';
   }
 }

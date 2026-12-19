@@ -90,7 +90,7 @@ export class ColorReactionModule extends BaseGameModule {
   readonly minPlayers = 2;
   readonly maxPlayers = 4;
 
-  createState(players: Player[]): GameRoomState {
+  override createState(players: Player[]): GameRoomState {
     return initialState(players);
   }
 
@@ -117,7 +117,7 @@ export class ColorReactionModule extends BaseGameModule {
     const colorShownAt = s.colorShownAt;
 
     // Запрет на нажатие "заранее": если цвет игрока не сейчас показан — нажатие недействительно.
-    if (!currentColor || !colorShownAt || currentColor !== player.color) {
+    if (!currentColor || !colorShownAt || currentColor !== player['color']) {
       // раннее/неверное нажатие — не засчитываем, штрафа не применяем, просто игнорируем
       return { events, state: s };
     }
@@ -138,7 +138,7 @@ export class ColorReactionModule extends BaseGameModule {
     return { events, state: s };
   }
 
-  tick?(
+  override tick(
     state: GameRoomState,
     nowMs: number,
     dtMs: number,
@@ -302,7 +302,7 @@ export class ColorReactionModule extends BaseGameModule {
     s.status = 'game_over';
     s.currentColor = null;
     s.colorShownAt = null;
-    s.timer = null;
+    s.timer = undefined;
 
     const { scores, winners } = this.getResults(s);
     events.push({
@@ -313,7 +313,7 @@ export class ColorReactionModule extends BaseGameModule {
     return { events, state: s };
   }
 
-  serializeForClient(state: GameRoomState): GameRoomState {
+  override serializeForClient(state: GameRoomState): GameRoomState {
     const s = state as ColorReactionState;
     // Убираем серверные поля, которые клиент не должен видеть
     const { sequence, colorShownAt, reactions, ...rest } = s;
@@ -324,11 +324,11 @@ export class ColorReactionModule extends BaseGameModule {
     } as unknown as GameRoomState;
   }
 
-  isTerminal(state: GameRoomState): boolean {
+  override isTerminal(state: GameRoomState): boolean {
     return state.status === 'game_over';
   }
 
-  getResults(state: GameRoomState): { scores: Record<PlayerId, number>; winners: PlayerId[] } {
+  override getResults(state: GameRoomState): { scores: Record<PlayerId, number>; winners: PlayerId[] } {
     const s = state as ColorReactionState;
     return {
       scores: { ...s.scores },

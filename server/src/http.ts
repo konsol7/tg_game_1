@@ -8,7 +8,7 @@
  *   POST /api/bot/webhook    — вебхук Telegram-бота (опционально, вместо polling)
  */
 
-import { type Application } from 'express';
+import express, { type Application } from 'express';
 import { z } from 'zod';
 import prisma from './db';
 import { verifyInitData } from './auth';
