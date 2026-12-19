@@ -1,0 +1,50 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  telegramId BigInt   @unique @map("telegram_id")
+  username    String?
+  firstName   String   @map("first_name")
+  lastName    String?  @map("last_name")
+  photoUrl    String?  @map("photo_url")
+  createdAt   DateTime @default(now()) @map("created_at")
+  roomPlayers RoomPlayer[]
+  ownedRooms  Room[]   @relation("RoomOwner")
+  @@map("users")
+}
+
+model Room {
+  id          String       @id @default(uuid()) @map("id")
+  name        String
+  ownerId     Int          @map("owner_id")
+  status      String       @default("waiting") @map("status") // waiting|playing|finished
+  maxPlayers  Int          @default(4) @map("max_players")
+  currentGame String?      @map("current_game")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+  owner       User         @relation("RoomOwner", fields: [ownerId], references: [id])
+  players     RoomPlayer[]
+  @@map("rooms")
+}
+
+model RoomPlayer {
+  id        String   @id @default(uuid())
+  roomId    String   @map("room_id")
+  userId    Int      @map("user_id")
+  color     String   @default("red")
+  isReady   Boolean  @default(false) @map("is_ready")
+  isAdmin   Boolean  @default(false) @map("is_admin")
+  score     Int      @default(0)
+  joinedAt  DateTime @default(now()) @map("joined_at")
+  room      Room     @relation(fields: [roomId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
+  @@map("room_players")
+  @@unique([roomId, userId])
+}

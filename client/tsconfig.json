@@ -1,0 +1,11 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "../../dist/client",
+    "rootDir": "src",
+    "types": ["node", "vite/client"],
+    "jsx": "react-jsx",
+    "allowJs": false
+  },
+  "include": ["src/**/*"]
+}

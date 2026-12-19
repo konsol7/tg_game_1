@@ -1,0 +1,58 @@
+version: "3.8"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: tg_game_db
+    environment:
+      POSTGRES_USER: tg_game
+      POSTGRES_PASSWORD: tg_game_pass
+      POSTGRES_DB: tg_game
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tg_game -d tg_game"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: tg_game_server
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      HOST: 0.0.0.0
+      BASE_URL: ${BASE_URL}
+      BOT_TOKEN: ${BOT_TOKEN}
+      BOT_USERNAME: ${BOT_USERNAME}
+      DATABASE_URL: ${DATABASE_URL}
+    ports:
+      - "3001:3001"
+    restart: unless-stopped
+    command: ["/bin/sh", "-c", "npx prisma migrate deploy && node dist/index.js"]
+
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    container_name: tg_game_client
+    depends_on:
+      - server
+    environment:
+      VITE_BASE_URL: ${VITE_BASE_URL}
+      VITE_WS_URL: ${VITE_WS_URL}
+      VITE_BOT_USERNAME: ${VITE_BOT_USERNAME}
+    ports:
+      - "80:80"
+    restart: unless-stopped
+
+volumes:
+  pgdata:

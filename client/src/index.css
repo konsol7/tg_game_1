@@ -1,0 +1,39 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  body {
+    @apply bg-slate-900 text-white;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    overflow-x: hidden;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center rounded-xl px-6 py-3 text-sm font-semibold transition-all duration-200 active:scale-95 disabled:opacity-50 disabled:pointer-events-none;
+  }
+  .btn-primary {
+    @apply btn bg-brand-600 text-white shadow-[0_0_20px_rgba(2,132,199,0.35)];
+  }
+  .btn-primary:hover {
+    @apply bg-brand-500 shadow-[0_0_30px_rgba(2,132,199,0.5)];
+  }
+  .btn-secondary {
+    @apply btn bg-slate-800 text-white border border-slate-700;
+  }
+  .btn-danger {
+    @apply btn bg-red-600 text-white shadow-[0_0_20px_rgba(239,68,68,0.35)];
+  }
+  .card {
+    @apply bg-slate-800/60 backdrop-blur-sm rounded-2xl border border-slate-700/50 p-4 shadow-lg;
+  }
+  .glass {
+    @apply bg-slate-900/80 backdrop-blur-md border border-white/10;
+  }
+}
