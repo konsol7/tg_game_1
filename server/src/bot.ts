@@ -20,7 +20,7 @@ export function createBot(botToken: string, botUsername: string, baseUrl: string
     const from = ctx.from;
     if (from) {
       await prisma.user.upsert({
-        where: { telegramId: BigInt(from.id) },
+        where: { telegramId: String(from.id) },
         update: {
           username: from.username ?? null,
           firstName: from.first_name,
@@ -28,7 +28,7 @@ export function createBot(botToken: string, botUsername: string, baseUrl: string
           photoUrl: null,
         },
         create: {
-          telegramId: BigInt(from.id),
+          telegramId: String(from.id),
           username: from.username ?? null,
           firstName: from.first_name,
           lastName: from.last_name ?? null,
@@ -40,7 +40,7 @@ export function createBot(botToken: string, botUsername: string, baseUrl: string
   });
 
   bot.command('start', async (ctx: Context) => {
-    const payload = ctx.startPayload; // ID комнаты или undefined
+    const payload = (ctx as any).startPayload; // ID комнаты или undefined
     const miniAppUrl = `${baseUrl}/play`;
 
     let text: string;

@@ -14,18 +14,18 @@ import { setupWs } from './ws';
 
 dotenv.config();
 
-const PORT = Number(process.env.PORT) || 3001;
-const HOST = process.env.HOST || '0.0.0.0';
-const BOT_TOKEN = process.env.BOT_TOKEN;
-const BOT_USERNAME = process.env.BOT_USERNAME;
-const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`;
+const PORT = Number(process.env['PORT']) || 3001;
+const HOST = process.env['HOST'] || '0.0.0.0';
+const BOT_TOKEN = process.env['BOT_TOKEN'];
+const BOT_USERNAME = process.env['BOT_USERNAME'];
+const BASE_URL = process.env['BASE_URL'] || `http://localhost:${PORT}`;
 
 const app: Application = express();
 const httpServer = createServer(app);
 
 const io = new IOServer(httpServer, {
   cors: {
-    origin: process.env.CORS_ORIGIN ?? '*',
+    origin: process.env['CORS_ORIGIN'] ?? '*',
     methods: ['GET', 'POST'],
     credentials: true,
   },
@@ -64,11 +64,11 @@ process.on('SIGTERM', () => {
   httpServer.close(() => process.exit(0));
 });
 
-process.on('uncaughtException', (err) => {
+process.on('uncaughtException', (err: Error) => {
   console.error('[server] uncaughtException:', err);
   process.exit(1);
 });
 
-process.on('unhandledRejection', (err) => {
+process.on('unhandledRejection', (err: Error) => {
   console.error('[server] unhandledRejection:', err);
 });

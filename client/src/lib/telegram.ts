@@ -3,58 +3,61 @@
  * Помогает получить initData, проверить Platform и открыть ссылки.
  */
 
-import { init, WebApp, ready, MainButton, HapticFeedback } from '@telegram-apps/sdk';
+import { init } from '@telegram-apps/sdk';
 
 let initialized = false;
 
 export function initTelegramApp() {
   if (initialized) return;
   init();
-  ready();
   initialized = true;
 }
 
 export function getInitDataRaw(): string | null {
-  if (typeof WebApp === 'undefined') return null;
-  return WebApp.initDataUnsafe?.rawData ?? null;
+  const webApp = (window as any).Telegram?.WebApp;
+  if (!webApp) return null;
+  return webApp.initDataUnsafe?.rawData ?? null;
 }
 
 export function getTelegramUser(): any {
-  if (typeof WebApp === 'undefined') return null;
-  return WebApp.initDataUnsafe?.user ?? null;
+  const webApp = (window as any).Telegram?.WebApp;
+  if (!webApp) return null;
+  return webApp.initDataUnsafe?.user ?? null;
 }
 
 export function showMainButton({ text, onClick }: { text: string; onClick: () => void }) {
-  MainButton.setText(text);
-  MainButton.onClick(onClick);
-  MainButton.show();
+  const mb = (window as any).Telegram?.WebApp?.MainButton;
+  if (!mb) return;
+  mb.setText(text);
+  mb.onClick(onClick);
+  mb.show();
 }
 
 export function hideMainButton() {
-  MainButton.hide();
-}
-
-export function enableMainButton() {
-  MainButton.enable();
-}
-
-export function disableMainButton() {
-  MainButton.disable();
+  const mb = (window as any).Telegram?.WebApp?.MainButton;
+  if (mb) mb.hide();
 }
 
 export function vibrate(type: 'impact' | 'notification' = 'impact') {
   try {
-    if (type === 'impact') HapticFeedback.impactOccurred('light');
-    else HapticFeedback.notificationOccurred('success');
+    const hf = (window as any).Telegram?.WebApp?.HapticFeedback;
+    if (!hf) return;
+    if (type === 'impact') {
+      hf.impactOccurred('light');
+    } else {
+      hf.notificationOccurred('success');
+    }
   } catch {
     // ignore
   }
 }
 
 export function expandApp() {
-  if (typeof WebApp !== 'undefined') WebApp.expand();
+  const webApp = (window as any).Telegram?.WebApp;
+  if (webApp) webApp.expand();
 }
 
 export function closeApp() {
-  if (typeof WebApp !== 'undefined') WebApp.close();
+  const webApp = (window as any).Telegram?.WebApp;
+  if (webApp) webApp.close();
 }

@@ -1,4 +1,5 @@
 import { colorDot } from '@/components/ui/colorDot';
+import { cn } from '@/lib/utils';
 import { COLOR_NAME_RU } from '@/lib/gameTypes';
 
 interface PlayerCardProps {

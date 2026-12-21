@@ -3,6 +3,10 @@
   "compilerOptions": {
     "outDir": "../../dist/client",
     "rootDir": "src",
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"]
+    },
     "types": ["node", "vite/client"],
     "jsx": "react-jsx",
     "allowJs": false

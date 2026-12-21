@@ -94,7 +94,7 @@ export class ColorReactionModule extends BaseGameModule {
     return initialState(players);
   }
 
-  handleInput(
+  override handleInput(
     state: GameRoomState,
     playerId: PlayerId,
     payload: unknown,

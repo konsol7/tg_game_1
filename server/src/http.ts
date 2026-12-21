@@ -9,7 +9,6 @@
  */
 
 import express, { type Application } from 'express';
-import { z } from 'zod';
 import prisma from './db';
 import { verifyInitData } from './auth';
 import { CreateRoomSchema } from '@tg_game/shared';
@@ -24,7 +23,7 @@ export function setupHttp(app: Application) {
     next: any,
   ) {
     const initData = req.headers['x-telegram-init-data'] as string | undefined;
-    const botToken = process.env.BOT_TOKEN;
+    const botToken = process.env['BOT_TOKEN'];
     if (!initData || !botToken) {
       return res.status(401).json({ error: 'missing init data' });
     }
@@ -35,9 +34,6 @@ export function setupHttp(app: Application) {
     (req as any).telegramUser = result.user;
     next();
   }
-
-  const express = require('express');
-  app.use(express.json());
 
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', time: Date.now() });

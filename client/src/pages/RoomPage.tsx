@@ -142,7 +142,7 @@ export function RoomPage({ roomId, onLeave }: RoomPageProps) {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Button onClick={copyInvite} size="sm">
+            <Button onClick={copyInvite}>
               🔗 Пригласить
             </Button>
           </div>
@@ -175,7 +175,7 @@ export function RoomPage({ roomId, onLeave }: RoomPageProps) {
                   <Button
                     key={g.type}
                     onClick={() => selectGame(g.type as GameType)}
-                    disabled={!isAdmin || gameSelected}
+                    disabled={!isAdmin || gameSelected !== null}
                     primary={gameSelected === g.type}
                     className="text-xs py-3"
                   >
@@ -256,7 +256,7 @@ function ColorReactionGame({ room, socket, playerId }: ColorReactionGameProps) {
         <div className="flex items-center justify-center gap-2 mb-6">
           {room.players.map((p: any) => (
             <div key={p.id} className="flex flex-col items-center gap-1">
-              <div className="w-6 h-6 rounded-full" style={{ backgroundColor: COLOR_HEX[p.color] }}></div>
+              <div className="w-6 h-6 rounded-full" style={{ backgroundColor: COLOR_HEX[p.color as keyof typeof COLOR_HEX] }}></div>
               <span className="text-[10px] text-slate-400 truncate w-12">{p.name}</span>
             </div>
           ))}

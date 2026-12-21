@@ -56,8 +56,8 @@ function getGameTypeFromRoom(room: RoomView): GameType | null {
 export function setupWs(io: IOServer) {
   // ---- авторизация при подключении ----
   io.use((socket, next) => {
-    const initData = socket.handshake.auth?.initData as string | undefined;
-    const botToken = process.env.BOT_TOKEN;
+    const initData = socket.handshake.auth?.['initData'] as string | undefined;
+    const botToken = process.env['BOT_TOKEN'];
     if (!initData || !botToken) {
       return next(new Error('missing_init_data'));
     }
@@ -115,7 +115,7 @@ export function setupWs(io: IOServer) {
         socket.join(`room:${data.roomId}`);
 
         cb?.({ ok: true, room, playerId: socketToPlayer.get(socket.id)! });
-        io.to(`room:${data.roomId}`).emit('room_state', room);
+        io.to(`room:${data.roomId}`).emit('room_state', room as any);
         io.to(`room:${data.roomId}`).emit('player_joined', me ?? room.players.find((p) => p.userId === userId)!);
       } catch (err: any) {
         cb?.({ ok: false, code: err.message || 'join_error' });
@@ -222,7 +222,7 @@ export function setupWs(io: IOServer) {
 
         case 'rejoin': {
           roomManager.markConnected(roomId, playerId);
-          events.push({ type: 'room_state', room });
+          events.push({ type: 'room_state', room: room as any });
           break;
         }
       }

@@ -25,6 +25,7 @@ export interface RoomPlayerView {
   isReady: boolean;
   isConnected: boolean;
   isAdmin: boolean;
+  joinedAt: number;
 }
 
 export interface RoomView {
@@ -68,6 +69,7 @@ export class RoomManager {
           isReady: false,
           isConnected: true,
           isAdmin: true,
+          joinedAt: Date.now(),
         },
       ],
       maxPlayers: 4,
@@ -121,6 +123,7 @@ export class RoomManager {
       isReady: false,
       isConnected: true,
       isAdmin: false,
+      joinedAt: Date.now(),
     });
     this.rooms.set(roomId, room);
     return { room, added: true };

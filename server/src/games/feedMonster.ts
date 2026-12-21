@@ -23,7 +23,7 @@ export class FeedMonsterModule extends BaseGameModule {
   readonly minPlayers = 2;
   readonly maxPlayers = 4;
 
-  handleInput(
+  override handleInput(
     state: GameRoomState,
     playerId: PlayerId,
     payload: unknown,
