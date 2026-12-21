@@ -43,6 +43,8 @@ interface ColorReactionState extends GameRoomState {
   roundWinner: PlayerId | null;
   roundWinnerReaction: number | null;
   nextRoundAt: number | null;
+  /** Отображение id игрока → его цвет (нужно для валидации нажатий) */
+  playerColors: Record<PlayerId, PlayerColor>;
 }
 
 function isColor(v: unknown): v is PlayerColor {
@@ -80,6 +82,7 @@ function initialState(players: Player[]): ColorReactionState {
     roundWinner: null,
     roundWinnerReaction: null,
     nextRoundAt: null,
+    playerColors: Object.fromEntries(players.map((p) => [p.id, p.color])),
   };
 }
 
@@ -117,7 +120,8 @@ export class ColorReactionModule extends BaseGameModule {
     const colorShownAt = s.colorShownAt;
 
     // Запрет на нажатие "заранее": если цвет игрока не сейчас показан — нажатие недействительно.
-    if (!currentColor || !colorShownAt || currentColor !== player['color']) {
+    const playerColor = s.playerColors[playerId];
+    if (!currentColor || !colorShownAt || currentColor !== playerColor) {
       // раннее/неверное нажатие — не засчитываем, штрафа не применяем, просто игнорируем
       return { events, state: s };
     }
