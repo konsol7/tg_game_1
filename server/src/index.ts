@@ -12,7 +12,7 @@ import { createBot } from './bot';
 import { setupHttp } from './http';
 import { setupWs } from './ws';
 
-dotenv.config();
+dotenv.config({ path: require('path').resolve(__dirname, '../../.env') });
 
 const PORT = Number(process.env['PORT']) || 3001;
 const HOST = process.env['HOST'] || '0.0.0.0';
