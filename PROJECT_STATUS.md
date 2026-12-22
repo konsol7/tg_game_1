@@ -2,7 +2,17 @@
 
 ## Текущий этап
 **Этап 3 (Первая мини-игра: «Цветовая реакция») — выполнен на уровне кода.**
-Бот-токен проверен через Telegram Bot API (`getMe` возвращает `ok: true`, бот `@game_nomber1bot` активен). PostgreSQL развёрнут локально, база `game_bot_1` создана, `prisma db push` выполнен успешно. Сервер запускался с реальным токеном и БД — HTTP API отвечает (`/api/health` → 200 OK). Для полной E2E-проверки (создание комнаты, вход игроков, WebSocket-синхронизация) нужен реальный `initData` от Telegram — пользователь должен открыть бота `@game_nomber1bot` в Telegram и нажать «Играть».
+Бот-токен проверен через Telegram Bot API (`getMe` возвращает `ok: true`, бот `@game_nomber1bot` активен). PostgreSQL развёрнут локально, база `game_bot_1` создана, `prisma db push` выполнен успешно. Сервер запускался с реальным токеном и БД — HTTP API отвечает (`/api/health` → 200 OK).
+
+**Файлы для развёртывания на VPS с HTTPS созданы:**
+- `docker-compose.prod.yml` — продакшен-конфигурация (Postgres + сервер + Nginx + Certbot)
+- `nginx/default.conf` — reverse proxy + SSL терминация
+- `client/Dockerfile` — сборка React Mini App
+- `server/Dockerfile` — сборка бэкенда
+- `.env.example` — шаблон переменных окружения
+- `deploy.sh` — скрипт развёртывания на VPS
+
+Для полной E2E-проверки нужен VPS с доменом и HTTPS, а пользователь должен открыть бота `@game_nomber1bot` в Telegram и нажать «Играть».
 
 ---
 
