@@ -1,3 +1,9 @@
+/**
+ * Карточка игрока в лобби комнаты.
+ * Отображает аватар (цветной кружок), имя, цвет игрока, статус готовности
+ * и флаг администратора.
+ */
+
 import { colorDot } from '@/components/ui/colorDot';
 import { cn } from '@/lib/utils';
 import { COLOR_NAME_RU } from '@/lib/gameTypes';
@@ -18,7 +24,9 @@ export function PlayerCard({ player, me }: PlayerCardProps) {
   return (
     <div className="card flex items-center gap-3">
       <div className="relative">
+        {/* Цветной кружок игрока */}
         {colorDot(player.color, 'w-10 h-10')}
+        {/* Наложение при отключении игрока */}
         {!player.isConnected && (
           <div className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center">
             <span className="text-[10px]">📴</span>
@@ -38,6 +46,7 @@ export function PlayerCard({ player, me }: PlayerCardProps) {
           {COLOR_NAME_RU[player.color as keyof typeof COLOR_NAME_RU] ?? player.color}
         </div>
       </div>
+      {/* Индикатор готовности: зелёный = готов, серый = не готов */}
       <div
         className={cn(
           'w-2.5 h-2.5 rounded-full transition-colors',

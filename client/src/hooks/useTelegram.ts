@@ -1,12 +1,21 @@
+/**
+ * Хуки для работы с Telegram Web App.
+ *
+ * useTelegram — инициализирует TMA и предоставляет данные пользователя.
+ * useMainButton — управляет основной кнопкой Telegram (показ/скрытие/текст).
+ */
+
 import { useEffect, useState } from 'react';
 import {
   initTelegramApp,
   getTelegramUser,
   showMainButton,
   hideMainButton,
-  expandApp,
 } from '@/lib/telegram';
 
+/**
+ * Инициализирует Telegram Web App и возвращает данные пользователя.
+ */
 export function useTelegram() {
   const [user, setUser] = useState<any>(null);
   const [ready, setReady] = useState(false);
@@ -16,12 +25,14 @@ export function useTelegram() {
     const tgUser = getTelegramUser();
     setUser(tgUser);
     setReady(true);
-    expandApp();
   }, []);
 
   return { user, ready };
 }
 
+/**
+ * Управляет основной кнопкой Telegram Web App (MainButton).
+ */
 export function useMainButton({
   text,
   onClick,
@@ -39,9 +50,6 @@ export function useMainButton({
       return;
     }
     showMainButton({ text, onClick });
-    if (disabled) {
-      // @telegram-apps/sdk doesn't expose disable directly here; keep simple
-    }
     return () => {
       hideMainButton();
     };

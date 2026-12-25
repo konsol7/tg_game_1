@@ -1,3 +1,10 @@
+/**
+ * Универсальная кнопка для интерфейса игры.
+ *
+ * Поддерживает варианты: primary (основная), secondary (вторичная), danger (опасная),
+ * full (растянута на всю ширину).
+ */
+
 import { cn } from '@/lib/utils';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {

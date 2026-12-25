@@ -1,6 +1,11 @@
+/**
+ * Форма создания комнаты.
+ * Пользователь вводит название комнаты и нажимает кнопку создания.
+ * При успешном создании вызывается callback onCreate с ID комнаты.
+ */
+
 import { useState } from 'react';
-import { useTelegram } from '@/hooks/useTelegram';
-import { PlayerCard } from '@/components/lobby/PlayerCard';
+import { API_BASE } from '@/lib/config';
 import { Button } from '@/components/ui/Button';
 
 export function CreateRoomForm({ onCreate }: { onCreate: (name: string) => void }) {

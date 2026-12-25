@@ -12,6 +12,7 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    allowedHosts: ['prelude-stony-skid.ngrok-free.dev'],
     proxy: {
       '/api': 'http://localhost:3001',
       '/socket.io': {

@@ -1,10 +1,9 @@
 /**
  * Telegram-бот (Telegraf).
  *
- * Обрабатывает команду /start, регистрирует пользователя и отдаёт
+ * Обрабатывает команду /start, регистрирует пользователя в базе данных и отдаёт
  * deep-link на Mini App. При входе через пригласительную ссылку
- * параметр startpayload содержит ID комнаты, и пользователь попадает
- * напрямую в эту комнату.
+ * параметр startPayload содержит ID комнаты, и пользователь попадает напрямую в эту комнату.
  *
  * ⚠️ ВАЖНО: Telegram требует, чтобы Web App URL был только по HTTPS.
  * Локальный http://localhost:3001 не подойдёт. Для локальной разработки
@@ -16,9 +15,18 @@
 import { Telegraf, session, type Context } from 'telegraf';
 import prisma from './db';
 
+/**
+ * Создаёт и настраивает экземпляр бота Telegraf.
+ *
+ * @param botToken - Токен бота, полученный от @BotFather
+ * @param botUsername - Имя бота без символа @
+ * @param baseUrl - Базовый URL Mini App (должен быть HTTPS для работы Web App кнопок)
+ * @returns Настроенный экземпляр Telegraf бота
+ */
 export function createBot(botToken: string, botUsername: string, baseUrl: string) {
   const bot = new Telegraf<Context>(botToken);
 
+  // Проверяем, поддерживает ли URL HTTPS (необходимо для Web App кнопок в Telegram)
   const isHttps = baseUrl.startsWith('https://');
 
   if (!isHttps) {
@@ -29,9 +37,7 @@ export function createBot(botToken: string, botUsername: string, baseUrl: string
     );
   }
 
-  bot.use(session());
-
-  // Регистрация/обновление пользователя при любом сообщении
+  // Промежуточный обработчик: регистрируем/обновляем пользователя в БД при любом входящем сообщении
   bot.use(async (ctx: Context, next) => {
     const from = ctx.from;
     if (from) {
@@ -55,14 +61,17 @@ export function createBot(botToken: string, botUsername: string, baseUrl: string
     return next();
   });
 
+  // Обработчик команды /start — точка входа для пользователя
   bot.command('start', async (ctx: Context) => {
-    const payload = (ctx as any).startPayload; // ID комнаты или undefined
+    // startPayload содержит ID комнаты, если пользователь перешёл по пригласительной ссылке
+    const payload = (ctx as any).startPayload;
     const miniAppUrl = `${baseUrl}/play`;
 
     let text: string;
     let buttons: any;
 
     if (isHttps) {
+      // При наличии HTTPS создаём кнопку Web App для открытия Mini App внутри Telegram
       if (payload) {
         text = `Привет! Приглашение в комнату <b>${payload}</b>. Нажми «Играть», чтобы присоединиться.`;
         buttons = {
@@ -81,7 +90,7 @@ export function createBot(botToken: string, botUsername: string, baseUrl: string
         };
       }
     } else {
-      // Локальная разработка без HTTPS — отправляем текстовую ссылку
+      // Без HTTPS отправляем обычную текстовую ссылку (Web App кнопки Telegram не принимает)
       if (payload) {
         text =
           `Привет! Приглашение в комнату <b>${payload}</b>.\n\n` +
@@ -103,7 +112,7 @@ export function createBot(botToken: string, botUsername: string, baseUrl: string
     });
   });
 
-  // Обработка нажатия на инлайн-кнопку с Web App (для аналитики)
+  // Обработчик данных, отправленных из Mini App (web_app_data)
   bot.on('web_app_data', (ctx: Context) => {
     ctx.reply('Данные из Mini App получены.');
   });

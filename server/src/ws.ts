@@ -2,10 +2,15 @@
  * WebSocket-сервер (Socket.io).
  *
  * Отвечает за:
+ *   - авторизацию игроков по Telegram initData при подключении,
  *   - подключение игроков в комнаты по уникальному ID,
- *   - синхронизацию состояния комнаты и игры между участниками,
- *   - авторитетный игровой цикл (tick) — только сервер определяет результаты,
+ *   - синхронизацию состояния комнаты и игры между участниками в реальном времени,
+ *   - обработку игровых действий (готовность, выбор мини-игры, игровой ввод),
+ *   - серверный игровой цикл (tick) — только сервер определяет результаты раундов,
  *   - переподключение после разрыва соединения.
+ *
+ * Сервер является авторитетным источником игрового состояния. Клиент только
+ * отображает данные и анимации, не определяя победителей самостоятельно.
  */
 
 import { Server as IOServer, Socket } from 'socket.io';
@@ -26,10 +31,11 @@ import {
 import { verifyInitData } from './auth';
 import { GameActionSchema } from '@tg_game/shared';
 
+// Интервал тика серверного игрового цикла (50 мс = 20 Гц)
 const TICK_INTERVAL_MS = 50;
 
-// Реестр игровых модулей. Новая мини-игра регистрируется здесь —
-// достаточно добавить одну строку, ядро сервера не меняется.
+// Реестр игровых модулей. Новая мини-игра регистрируется здесь — достаточно
+// добавить одну строку, ядро сервера не меняется.
 const GAME_MODULES: Record<GameType, any> = {
   color_reaction: new ColorReactionModule(),
   feed_monster: new FeedMonsterModule(),
@@ -49,12 +55,21 @@ const socketToPlayer = new Map<string, PlayerId>();
 // playerId -> roomId
 const playerToRoom = new Map<PlayerId, RoomId>();
 
+/**
+ * Заглушка для определения типа игры из комнаты (тип выбирается создателем через select_game).
+ */
 function getGameTypeFromRoom(room: RoomView): GameType | null {
-  return null; // тип игры выбирается создателем через select_game
+  return null;
 }
 
+/**
+ * Настраивает WebSocket-обработчики на экземпляре Socket.io Server.
+ *
+ * @param io - Экземпляр Socket.io Server
+ */
 export function setupWs(io: IOServer) {
   // ---- авторизация при подключении ----
+  // Проверяем initData из handshake.auth. Если невалидный — отклоняем соединение.
   io.use((socket, next) => {
     const initData = socket.handshake.auth?.['initData'] as string | undefined;
     const botToken = process.env['BOT_TOKEN'];
@@ -73,9 +88,10 @@ export function setupWs(io: IOServer) {
     const user = (socket as any).data.user;
     const userId = user.id;
 
-    // Отправляем список существующих комнат (лобби)
+    // Отправляем список существующих комнат (лобби) только что подключившемуся игроку
     socket.emit('rooms_list', roomManager.listRooms());
 
+    // Присоединение к комнате
     socket.on('join_room', (data: { roomId: RoomId }, cb?: (res: any) => void) => {
       try {
         const playerId = crypto.randomUUID();
@@ -84,7 +100,7 @@ export function setupWs(io: IOServer) {
           userId,
           name: user.first_name || 'Игрок',
           avatar: user.photo_url,
-          color: 'red', // временно; менеджер назначит реальный
+          color: 'red', // временно; менеджер комнат назначит реальный цвет
           isReady: false,
           isConnected: true,
           isAdmin: false,
@@ -100,10 +116,10 @@ export function setupWs(io: IOServer) {
           },
         });
 
-        // Перезаписываем цвет и флаг администратора от менеджера
+        // Перезаписываем цвет и флаг администратора от менеджера комнат
         const me = room.players.find((p) => p.id === playerId);
         if (!me) {
-          // пользователь уже был в комнате (повторный вход)
+          // пользователь уже был в комнате (повторный вход после разрыва)
           const existing = room.players.find((p) => p.userId === userId);
           socketToPlayer.set(socket.id, existing!.id);
           playerToRoom.set(existing!.id, data.roomId);
@@ -112,6 +128,7 @@ export function setupWs(io: IOServer) {
           playerToRoom.set(playerId, data.roomId);
         }
 
+        // Присоединяемся к комнате Socket.io для рассылки событий только участникам
         socket.join(`room:${data.roomId}`);
 
         cb?.({ ok: true, room, playerId: socketToPlayer.get(socket.id)! });
@@ -123,6 +140,7 @@ export function setupWs(io: IOServer) {
       }
     });
 
+    // Обработка игровых действий от клиента
     socket.on('room_action', (data: any, cb?: (res: any) => void) => {
       const playerId = socketToPlayer.get(socket.id);
       if (!playerId) {
@@ -142,6 +160,7 @@ export function setupWs(io: IOServer) {
         return;
       }
 
+      // Валидация действия через Zod-схему
       const parse = GameActionSchema.safeParse(data);
       if (!parse.success) {
         cb?.({ ok: false, code: 'invalid_action' });
@@ -153,6 +172,7 @@ export function setupWs(io: IOServer) {
 
       switch (action.type) {
         case 'player_ready': {
+          // Игрок помечает себя готовым к игре
           if (action.playerId !== playerId) {
             cb?.({ ok: false, code: 'forbidden' });
             return;
@@ -165,7 +185,7 @@ export function setupWs(io: IOServer) {
         }
 
         case 'select_game': {
-          // только администратор комнаты может выбирать игру
+          // Только администратор комнаты может выбирать мини-игру
           const me = room.players.find((p) => p.id === playerId);
           if (!me || !me.isAdmin) {
             cb?.({ ok: false, code: 'forbidden' });
@@ -177,6 +197,7 @@ export function setupWs(io: IOServer) {
             cb?.({ ok: false, code: 'unknown_game' });
             return;
           }
+          // Создаём начальное состояние игры и переводим комнату в режим игры
           const players: Player[] = room.players.map((p) => ({
             id: p.id,
             userId: p.userId,
@@ -198,12 +219,13 @@ export function setupWs(io: IOServer) {
         }
 
         case 'game_input': {
+          // Игровой ввод (нажатие кнопки, выбор зуба и т.п.)
           const active = activeGames.get(roomId);
           if (!active) {
             cb?.({ ok: false, code: 'no_active_game' });
             return;
           }
-          // gameId должно совпадать с текущей игрой в комнате
+          // gameId должно совпадать с текущей игрой в комнате (защита от устаревших действий)
           if (action.gameId !== active.state.gameId) {
             cb?.({ ok: false, code: 'stale_game' });
             return;
@@ -221,13 +243,14 @@ export function setupWs(io: IOServer) {
         }
 
         case 'rejoin': {
+          // Повторное подключение после разрыва соединения
           roomManager.markConnected(roomId, playerId);
           events.push({ type: 'room_state', room: room as any });
           break;
         }
       }
 
-      // Рассылаем события в комнату
+      // Рассылаем все события участникам комнаты
       for (const ev of events) {
         io.to(`room:${roomId}`).emit('server_event', ev);
       }
@@ -241,6 +264,7 @@ export function setupWs(io: IOServer) {
       cb?.({ ok: true });
     });
 
+    // Обработка отключения игрока
     socket.on('disconnect', () => {
       const playerId = socketToPlayer.get(socket.id);
       if (!playerId) return;
@@ -258,6 +282,7 @@ export function setupWs(io: IOServer) {
   });
 
   // ---- серверный игровой цикл (tick) ----
+  // Запускается каждые 50 мс. Обрабатывает таймеры раундов и переходы состояний.
   setInterval(() => {
     const now = Date.now();
     for (const [roomId, active] of activeGames.entries()) {
@@ -271,7 +296,7 @@ export function setupWs(io: IOServer) {
         for (const ev of result.events) {
           io.to(`room:${roomId}`).emit('server_event', ev);
         }
-        // Если игра завершена — убираем из активных (сохраняем историю можно позже)
+        // Если игра завершена — удаляем из активных сессий
         if (active.module.isTerminal(active.state)) {
           activeGames.delete(roomId);
         }

@@ -8,13 +8,17 @@
  *    `ключ=значение\nключ=значение...`.
  * 4. Секретный ключ = HMAC-SHA256("WebAppData", botToken).
  * 5. Контрольная сумма = HMAC-SHA256(секрет, dataCheckString).
- * 6. Сравнить с полем `hash` константным по времени сравнением.
+ * 6. Сравнить с полем `hash` константным по времени сравнением (timingSafeEqual).
  *
  * Сервер является единственным источником достоверности личности пользователя.
+ * Клиент не должен доверяться — все данные проходят через серверную проверку.
  */
 
 import { createHmac, timingSafeEqual } from 'crypto';
 
+/**
+ * Результат проверки initData.
+ */
 export interface VerifiedInitData {
   user: {
     id: number;
@@ -30,6 +34,13 @@ export interface VerifiedInitData {
   valid: boolean;
 }
 
+/**
+ * Проверяет подлинность initData от Telegram Web App.
+ *
+ * @param initData - Сырая строка initData из Telegram Web App
+ * @param botToken - Токен бота от @BotFather (используется для вычисления секретного ключа)
+ * @returns Результат проверки с данными пользователя и флагом valid
+ */
 export function verifyInitData(
   initData: string,
   botToken: string,
@@ -41,20 +52,27 @@ export function verifyInitData(
     return { user: null as unknown as VerifiedInitData['user'], auth_date: 0, query_id: '', valid: false };
   }
 
+  // Удаляем hash из параметров перед formation строки проверки
   params.delete('hash');
 
+  // Собираем строку проверки: параметры отсортированы по ключу, разделены \n
   const dataCheckString = [...params.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([key, value]) => `${key}=${value}`)
     .join('\n');
 
+  // Секретный ключ = HMAC-SHA256("WebAppData", botToken)
   const secretKey = createHmac('sha256', 'WebAppData').update(botToken).digest();
+  // Вычисляем контрольную сумму
   const calculatedHash = createHmac('sha256', secretKey)
     .update(dataCheckString)
     .digest('hex');
 
+  // Константное по времени сравнение с проверкой длины буферов (защита от timing-атак
+  // и ошибки ERR_CRYPTO_TIMING_SAFE_EQUAL_LENGTH при разной длине)
   const valid =
     Boolean(hash) &&
+    Buffer.from(hash).length === Buffer.from(calculatedHash).length &&
     timingSafeEqual(Buffer.from(hash), Buffer.from(calculatedHash));
 
   let user: VerifiedInitData['user'] = null as unknown as VerifiedInitData['user'];
@@ -70,7 +88,7 @@ export function verifyInitData(
   const auth_date = Number(params.get('auth_date')) || 0;
   const query_id = params.get('query_id') || '';
 
-  // Проверка свежести данных (не старше 24 часов) — защита от replay.
+  // Проверка свежести данных (не старше 24 часов) — защита от replay-атак
   const isFresh = Date.now() / 1000 - auth_date < 86400;
 
   return {

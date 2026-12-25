@@ -1,5 +1,9 @@
 /**
- * WebSocket-клиент (Socket.io) с поддержкой переподключения и initData.
+ * WebSocket-клиент (Socket.io).
+ *
+ * Подключается к серверу с передачей initData в поле auth для
+ * аутентификации через Telegram Web App.
+ * Поддерживает автоматическое переподключение при разрыве связи.
  */
 
 import { io, type Socket } from 'socket.io-client';

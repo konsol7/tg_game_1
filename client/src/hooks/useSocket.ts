@@ -1,5 +1,12 @@
+/**
+ * Хук для работы с WebSocket-соединением (Socket.io).
+ *
+ * Подключается к серверу при монтировании компонента и предоставляет
+ * метод emit для отправки действий в комнату.
+ */
+
 import { useEffect, useState, useCallback } from 'react';
-import { connectSocket, getSocket, disconnectSocket } from '@/lib/socket';
+import { connectSocket } from '@/lib/socket';
 import { WS_URL } from '@/lib/config';
 
 export function useSocket() {
@@ -17,8 +24,6 @@ export function useSocket() {
     return () => {
       s.off('connect');
       s.off('disconnect');
-      // don't fully disconnect on unmount if we want to keep session; 
-      // but for safety leave it connected
     };
   }, []);
 
