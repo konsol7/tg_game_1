@@ -17,7 +17,42 @@
 - `client/.dockerignore` — исключения для клиентской сборки
 - `.dockerignore` (корень) — корневые исключения для Docker build context
 
-Для полной E2E-проверки нужен VPS с доменом и HTTPS, а пользователь должен открыть бота `@game_nomber1bot` в Telegram и нажать «Играть».
+Для полной E2E-проверки нужен VPS с доменом и HTTPS, а пользователь должен открыть бота `@game_nomber1bot` в Telegram и нажать «Играть`.
+
+---
+
+## 📝 Документация кода (добавлены комментарии)
+
+Все ключевые файлы прокомментированы на русском языке для удобства навигации и развития проекта:
+
+| Файл | Описание |
+|------|----------|
+| `server/src/index.ts` | Точка входа: Express + Socket.io + Telegram-бот |
+| `server/src/bot.ts` | Telegram-бот, команда /start, Web App кнопки |
+| `server/src/http.ts` | HTTP API: создание комнат, информация о комнате, health check |
+| `server/src/ws.ts` | WebSocket-комнаты, синхронизация, игровой цикл (tick) |
+| `server/src/auth.ts` | Проверка Telegram initData (HMAC-SHA256) |
+| `server/src/db.ts` | PrismaClient 싱글тон |
+| `server/src/rooms.ts` | Менеджер комнат (в памяти) |
+| `server/src/games/base.ts` | Базовый класс мини-игры (GameModule контракт) |
+| `server/src/games/colorReaction.ts` | Мини-игра №1 «Цветовая реакция» |
+| `server/src/games/feedMonster.ts` | Мини-игра №2 (заглушка) |
+| `server/src/games/crocodile.ts` | Мини-игра №3 (заглушка) |
+| `client/src/App.tsx` | Маршрутизация lobby / room |
+| `client/src/pages/LobbyPage.tsx` | Страница лобби (создание комнаты) |
+| `client/src/pages/RoomPage.tsx` | Страница комнаты и экран первой мини-игры |
+| `client/src/lib/telegram.ts` | Работа с Telegram Web App SDK |
+| `client/src/lib/socket.ts` | WebSocket-клиент (Socket.io) |
+| `client/src/lib/gameTypes.ts` | Клиентские типы и список игр |
+| `client/src/lib/config.ts` | Конфигурация клиента (API_BASE, WS_URL) |
+| `client/src/lib/utils.ts` | Утилита cn() для склеивания классов |
+| `client/src/hooks/useTelegram.ts` | Хук инициализации TMA |
+| `client/src/hooks/useSocket.ts` | Хук WebSocket-соединения |
+| `client/src/components/ui/Button.tsx` | Универсальная кнопка |
+| `client/src/components/ui/colorDot.tsx` | Цветной индикатор игрока |
+| `client/src/components/lobby/PlayerCard.tsx` | Карточка игрока в лобби |
+| `client/src/components/lobby/CreateRoomForm.tsx` | Форма создания комнаты |
+
 
 ---
 

@@ -1,15 +1,48 @@
 /**
  * Клиентская библиотека для работы с Telegram Web App.
- * Помогает получить initData, проверить Platform и открыть ссылки.
+ *
+ * Помогает получить initData, проверить платформу, открыть ссылки и
+ * управлять основной кнопкой (MainButton) и вибрацией устройства.
+ *
+ * Использует window.Telegram.WebApp напрямую, так как пакет
+ * @telegram-apps/sdk v2 экспортирует элементы под другими именами.
  */
 
-import { init } from '@telegram-apps/sdk';
+declare global {
+  interface Window {
+    Telegram?: {
+      WebApp?: {
+        initDataUnsafe?: {
+          rawData?: string;
+          user?: any;
+        };
+        MainButton?: {
+          setText: (text: string) => void;
+          onClick: (cb: () => void) => void;
+          show: () => void;
+          hide: () => void;
+        };
+        HapticFeedback?: {
+          impactOccurred: (style: string) => void;
+          notificationOccurred: (type: string) => void;
+        };
+        ready: () => void;
+        expand: () => void;
+        close: () => void;
+      };
+    };
+  }
+}
 
 let initialized = false;
 
 export function initTelegramApp() {
   if (initialized) return;
-  init();
+  const tg = window.Telegram?.WebApp;
+  if (tg) {
+    tg.ready();
+    tg.expand();
+  }
   initialized = true;
 }
 

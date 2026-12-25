@@ -1,3 +1,9 @@
+/**
+ * Корневой компонент приложения.
+ * Осуществляет маршрутизацию между экраном лобби (создание комнаты)
+ * и экраном комнаты (ожидание игроков и мини-игра).
+ */
+
 import { useState } from 'react';
 import { LobbyPage } from '@/pages/LobbyPage';
 import { RoomPage } from '@/pages/RoomPage';

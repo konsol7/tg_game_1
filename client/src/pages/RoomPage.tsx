@@ -1,19 +1,26 @@
 /**
  * Страница игровой комнаты.
- * Обрабатывает подключение через WebSocket, список игроков, готовность,
- * выбор мини-игры (админ) и запуск матча.
+ *
+ * Обрабатывает:
+ *   - Подключение через WebSocket к комнате по roomId,
+ *   - Отображение списка игроков, их готовности и цветов,
+ *   - Кнопку «Готов» для игрока,
+ *   - Выбор мини-игры только администратором комнаты,
+ *   - Инвайт-ссылку для приглашения друзей,
+ *   - Экран первой мини-игры «Цветовая реакция» после запуска матча.
+ *
+ * Сервер является авторитетным источником состояния. Клиент только
+ * отображает данные и отправляет действия игрока.
  */
 
 import { useEffect, useState, useCallback } from 'react';
 import { io, type Socket } from 'socket.io-client';
-import { useTelegram } from '@/hooks/useTelegram';
-import { useMainButton } from '@/hooks/useTelegram';
+import { WS_URL } from '@/lib/config';
+import { GAMES, COLOR_HEX, type GameType } from '@/lib/gameTypes';
+import { makeInviteLink } from '@/lib/config';
+import { vibrate } from '@/lib/telegram';
 import { PlayerCard } from '@/components/lobby/PlayerCard';
 import { Button } from '@/components/ui/Button';
-import { GAMES, COLOR_HEX, type GameType } from '@/lib/gameTypes';
-import { makeInviteLink, WS_URL } from '@/lib/config';
-import { GameActionSchema } from '@tg_game/shared';
-import { vibrate } from '@/lib/telegram';
 
 interface RoomPageProps {
   roomId: string;
@@ -21,7 +28,6 @@ interface RoomPageProps {
 }
 
 export function RoomPage({ roomId, onLeave }: RoomPageProps) {
-  const { user } = useTelegram();
   const [socket, setSocket] = useState<Socket | null>(null);
   const [room, setRoom] = useState<any>(null);
   const [playerId, setPlayerId] = useState<string>('');
@@ -52,17 +58,24 @@ export function RoomPage({ roomId, onLeave }: RoomPageProps) {
       });
     });
 
+    // Обновление состояния комнаты от сервера
     s.on('room_state', (r: any) => setRoom(r));
+
+    // Новый игрок присоединился
     s.on('player_joined', (p: any) => {
       setRoom((prev: any) => ({ ...prev, players: [...(prev?.players || []), p] }));
       vibrate();
     });
+
+    // Игрок отключился
     s.on('player_left', (pid: string) => {
       setRoom((prev: any) => ({
         ...prev,
         players: (prev?.players || []).map((p: any) => (p.id === pid ? { ...p, isConnected: false } : p)),
       }));
     });
+
+    // Изменение статуса готовности игрока
     s.on('player_ready_changed', ({ playerId: pid, isReady }: any) => {
       setRoom((prev: any) => ({
         ...prev,
@@ -71,10 +84,12 @@ export function RoomPage({ roomId, onLeave }: RoomPageProps) {
         ),
       }));
     });
+
+    // Игровые события от сервера (выбор игры, запуск матча, состояние игры, конец раунда/игры)
     s.on('server_event', (ev: any) => {
       if (ev.type === 'game_selected') setGameSelected(ev.gameType);
       if (ev.type === 'game_start') {
-        // Übergang на экран игры — рендер управляется состоянием gameSelected и socket
+        // Переход на экран игры — состояние управляется через gameSelected
       }
     });
     s.on('error', (ev: any) => setError(ev.message || 'Ошибка'));
@@ -93,29 +108,27 @@ export function RoomPage({ roomId, onLeave }: RoomPageProps) {
     };
   }, [roomId]);
 
+  /**
+   * Отправляет действие на сервер.
+   */
   const sendAction = useCallback((action: any, cb?: (res: any) => void) => {
     if (!socket) return;
     socket.emit('room_action', action, cb);
   }, [socket]);
 
+  /** Переключить статус готовности игрока */
   const toggleReady = () => {
     if (!playerId || !me) return;
-    sendAction({ type: 'player_ready', playerId }, () => {
-      // optimistically handled by server_event
-    });
+    sendAction({ type: 'player_ready', playerId });
   };
 
+  /** Администратор выбирает мини-игру */
   const selectGame = (type: GameType) => {
     if (!isAdmin) return;
     sendAction({ type: 'select_game', gameType: type });
   };
 
-  const startGame = () => {
-    if (!isAdmin) return;
-    // start game triggered by server_event game_start after select_game
-    // here we could add explicit start; for now select_game starts it
-  };
-
+  /** Скопировать пригласительную ссылку в буфер обмена */
   const copyInvite = () => {
     const link = makeInviteLink(roomId);
     navigator.clipboard.writeText(link).then(() => {
@@ -125,7 +138,7 @@ export function RoomPage({ roomId, onLeave }: RoomPageProps) {
     });
   };
 
-  // Если игра уже выбрана — рендерим игровой экран
+  // Если игра выбрана и статус комнаты 'playing' — рендерим экран первой мини-игры
   if (gameSelected && room?.status === 'playing') {
     return <ColorReactionGame room={room} socket={socket} playerId={playerId} />;
   }
@@ -194,6 +207,10 @@ export function RoomPage({ roomId, onLeave }: RoomPageProps) {
   );
 }
 
+/**
+ * Экран мини-игры «Цветовая Reaktion».
+ * Отображает цвет, который нужно дождаться, и кнопку для нажатия.
+ */
 interface ColorReactionGameProps {
   room: any;
   socket: Socket | null;
@@ -205,15 +222,11 @@ function ColorReactionGame({ room, socket, playerId }: ColorReactionGameProps) {
   const [state, setState] = useState<any>(null);
   const [roundResult, setRoundResult] = useState<string>('');
   const [myReaction, setMyReaction] = useState<number | null>(null);
-  const [timer, setTimer] = useState<number | null>(null);
 
   useEffect(() => {
     const s = socket!;
     s.on('game_state', (st: any) => {
       setState(st);
-      if (st.currentColor === me?.color) {
-        // enable tap
-      }
     });
     s.on('round_over', (res: any) => {
       setRoundResult('Раунд окончен');
@@ -280,7 +293,7 @@ function ColorReactionGame({ room, socket, playerId }: ColorReactionGameProps) {
         )}
 
         {phase === 'intermission' && (
-          <div className="text-center text-slate-400">Пауза между раундами{timer != null ? ` (${Math.ceil(timer / 1000)}с)` : ''}</div>
+          <div className="text-center text-slate-400">Пауза между раундами</div>
         )}
 
         {phase === 'round_over' && (

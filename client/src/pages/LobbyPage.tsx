@@ -1,3 +1,8 @@
+/**
+ * Страница лобби (главный экран Mini App).
+ * Позволяет создать комнату и перейти в неё.
+ */
+
 import { useState } from 'react';
 import { API_BASE } from '@/lib/config';
 import { useTelegram } from '@/hooks/useTelegram';
@@ -7,13 +12,11 @@ import { CreateRoomForm } from '@/components/lobby/CreateRoomForm';
 export function LobbyPage({ onRoomCreated }: { onRoomCreated: (roomId: string) => void }) {
   const { user } = useTelegram();
   const [name, setName] = useState('Моя комната');
-  const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    setCreating(true);
     try {
       const initDataRaw = (window as any).Telegram?.WebApp?.initDataUnsafe?.rawData;
       const res = await fetch(`${API_BASE}/api/rooms`, {
@@ -29,8 +32,6 @@ export function LobbyPage({ onRoomCreated }: { onRoomCreated: (roomId: string) =
       onRoomCreated(data.roomId);
     } catch (err: any) {
       setError(err.message || 'Ошибка создания комнаты');
-    } finally {
-      setCreating(false);
     }
   };
 

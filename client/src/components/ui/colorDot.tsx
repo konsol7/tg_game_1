@@ -1,4 +1,9 @@
-import { cn } from '../../lib/utils';
+/**
+ * Цветной индикатор игрока (кружок с цветом игрока).
+ * Используется в карточках игроков в лобби комнаты.
+ */
+
+import { cn } from '@/lib/utils';
 
 export function colorDot(color: string, className?: string) {
   return (

@@ -1,11 +1,22 @@
 /**
  * Мини-игра №1: «Цветовая реакция».
  *
- * Каждому игроку назначен свой цвет. На экране по очереди появляются
- * случайные цвета. Игрок должен поторопиться нажать кнопку, когда
- * появляется ЕГО цвет. Сермер измеряет время реакции и определяет
- * победителя раунда. Клиент только отображает цвета и анимации;
- * сервер валидирует, что нажатие не было сделано до появления цвета.
+ * Суть:
+ *   Каждому игроку назначен свой цвет (красный, синий, зелёный, жёлтый).
+ *   На экране по очереди появляются случайные цвета.
+ *   Игрок должен нажать кнопку, когда появляется ЕГО цвет.
+ *
+ * Сервер измеряет время реакции и определяет победителя раунда.
+ * Клиент только отображает цвета и анимации — сервер валидирует,
+ * что нажатие не было сделано до появления цвета (защита от читов).
+ *
+ * Механика:
+ *   - Случайная задержка перед началом раунда (intermission).
+ *   - Случайная последовательность цветов.
+ *   - Появление целевого цвета с измерением времени реакции.
+ *   - Определение победителя раунда (минимальное время).
+ *   - Начисление очков (2 очка за победу в раунде).
+ *   - Таблица результатов после 5 раундов.
  */
 
 import { BaseGameModule } from './base';
@@ -19,20 +30,24 @@ import type {
   ServerEvent,
 } from '@tg_game/shared';
 
+// Доступные цвета игроков
 const PLAYER_COLORS: PlayerColor[] = ['red', 'blue', 'green', 'yellow'];
 
 // Константы игрового цикла (серверные)
-const COLORS_PER_ROUND = 6;
-const COLOR_DISPLAY_MS = 800; // сколько показывается один цвет
-const GAP_MS = 350;           // пауза между цветами (нет цвета)
-const INTERMISSION_MS = 2200; // пауза между раундами
-const ROUNDS_TOTAL = 5;       // количество раундов в матче
-const POINTS_FOR_ROUND_WIN = 2;
+const COLORS_PER_ROUND = 6;          // Количество цветов за раунд
+const COLOR_DISPLAY_MS = 800;        // Сколько показывается один цвет (мс)
+const GAP_MS = 350;                  // Пауза между цветами (нет цвета) (мс)
+const INTERMISSION_MS = 2200;        // Пауза между раундами (мс)
+const ROUNDS_TOTAL = 5;              // Количество раундов в матче
+const POINTS_FOR_ROUND_WIN = 2;      // Очки за победу в раунде
 
 // Внутренние фазы сервера
 type Phase = 'intermission' | 'showing' | 'round_over' | 'game_over';
 
-// Расширенное состояние (серверные поля не уходят клиенту)
+/**
+ * Расширенное состояние игры (серверные поля не уходят клиенту).
+ * Поля sequence, colorShownAt, reactions скрыты от клиента для защиты от читов.
+ */
 interface ColorReactionState extends GameRoomState {
   phase: Phase;
   sequence: PlayerColor[];
@@ -45,18 +60,6 @@ interface ColorReactionState extends GameRoomState {
   nextRoundAt: number | null;
   /** Отображение id игрока → его цвет (нужно для валидации нажатий) */
   playerColors: Record<PlayerId, PlayerColor>;
-}
-
-function isColor(v: unknown): v is PlayerColor {
-  return PLAYER_COLORS.includes(v as PlayerColor);
-}
-
-function randomColor(): PlayerColor {
-  return PLAYER_COLORS[Math.floor(Math.random() * PLAYER_COLORS.length)];
-}
-
-function randomSequence(length: number): PlayerColor[] {
-  return Array.from({ length }, () => randomColor());
 }
 
 function initialState(players: Player[]): ColorReactionState {
@@ -97,6 +100,14 @@ export class ColorReactionModule extends BaseGameModule {
     return initialState(players);
   }
 
+  /**
+   * Обрабатывает нажатие кнопки игроком.
+   * Сервер проверяет:
+   * 1. Игра идёт в фазе 'showing'.
+   * 2. Показан сейчас цвет этого игрока.
+   * 3. Игрок ещё не нажимал в этом показе цвета.
+   * Если нажатие валидно — записывает время реакции.
+   */
   override handleInput(
     state: GameRoomState,
     playerId: PlayerId,
@@ -114,19 +125,16 @@ export class ColorReactionModule extends BaseGameModule {
     const player = s.players[playerId];
     if (!player) return { events, state: s };
 
-    // Клиент шлёт только факт нажатия; цвет игрока известен серверу из комнаты.
-    // payload может быть { type: 'tap' } — игнорируем содержимое, проверяем только время.
     const currentColor = s.currentColor;
     const colorShownAt = s.colorShownAt;
-
-    // Запрет на нажатие "заранее": если цвет игрока не сейчас показан — нажатие недействительно.
     const playerColor = s.playerColors[playerId];
+
+    // Запрет на нажатие "заранее": если цвет игрока не сейчас показан — нажатие недействительно
     if (!currentColor || !colorShownAt || currentColor !== playerColor) {
-      // раннее/неверное нажатие — не засчитываем, штрафа не применяем, просто игнорируем
       return { events, state: s };
     }
 
-    // Защита от повторного нажатия того же игрока в этом раунде
+    // Защита от повторного нажатия того же игрока в этом показе цвета
     if (s.reactions[playerId] && s.reactions[playerId].timeMs !== null) {
       return { events, state: s };
     }
@@ -142,6 +150,11 @@ export class ColorReactionModule extends BaseGameModule {
     return { events, state: s };
   }
 
+  /**
+   * Серверный игровой цикл (tick). Вызывается каждые 50 мс.
+   * Управляет автоматическим переходом между фазами:
+   *   intermission -> showing -> round_over -> intermission -> ... -> game_over
+   */
   override tick(
     state: GameRoomState,
     nowMs: number,
@@ -157,6 +170,7 @@ export class ColorReactionModule extends BaseGameModule {
 
     switch (s.phase) {
       case 'intermission': {
+        // Пауза между раундами
         if (s.nextRoundAt && nowMs >= s.nextRoundAt) {
           return this.startRound(s, nowMs, events);
         }
@@ -180,16 +194,16 @@ export class ColorReactionModule extends BaseGameModule {
             s.timer = Math.max(0, COLOR_DISPLAY_MS - elapsed);
           }
         } else if (s.currentColor === null) {
-          // пауза между цветами
+          // Пауза между цветами
           if (s.timer !== undefined && s.timer > 0) {
             s.timer = Math.max(0, s.timer - dtMs);
           }
           if (s.timer !== undefined && s.timer <= 0) {
-            // все цвета показаны -> завершение раунда
+            // Все цвета показаны -> завершение раунда
             if (s.seqIndex >= s.sequence.length) {
               return this.finishRound(s, nowMs, events);
             }
-            // показать следующий цвет
+            // Показать следующий цвет
             const color = s.sequence[s.seqIndex];
             s.currentColor = color;
             s.colorShownAt = nowMs;
@@ -201,6 +215,7 @@ export class ColorReactionModule extends BaseGameModule {
       }
 
       case 'round_over': {
+        // Пауза после раунда перед следующим
         if (s.nextRoundAt && nowMs >= s.nextRoundAt) {
           if (s.round >= ROUNDS_TOTAL) {
             return this.finishGame(s, nowMs, events);
@@ -214,7 +229,7 @@ export class ColorReactionModule extends BaseGameModule {
       }
 
       case 'game_over': {
-        // ничего не делаем, ждём сброса मैच
+        // Игра окончена, ничего не делаем
         break;
       }
     }
@@ -222,7 +237,7 @@ export class ColorReactionModule extends BaseGameModule {
     return { events, state: s };
   }
 
-  /** Начать новый раунд */
+  /** Начать новый раунд: сгенерировать последовательность цветов, показать первый. */
   private startRound(
     s: ColorReactionState,
     nowMs: number,
@@ -231,7 +246,7 @@ export class ColorReactionModule extends BaseGameModule {
     s.round += 1;
     s.phase = 'showing';
     s.seqIndex = 0;
-    s.sequence = randomSequence(COLORS_PER_ROUND);
+    s.sequence = this.randomSequence(COLORS_PER_ROUND);
     s.currentColor = null;
     s.colorShownAt = null;
     s.reactions = Object.fromEntries(
@@ -252,7 +267,7 @@ export class ColorReactionModule extends BaseGameModule {
     return { events, state: s };
   }
 
-  /** Завершить раунд: подсчитать очки, определить победителя */
+  /** Завершить раунд: подсчитать очки, определить победителя (минимальное время реакции). */
   private finishRound(
     s: ColorReactionState,
     nowMs: number,
@@ -282,7 +297,7 @@ export class ColorReactionModule extends BaseGameModule {
     if (best) {
       s.scores[best] = (s.scores[best] ?? 0) + POINTS_FOR_ROUND_WIN;
       s.players[best].result = 'win';
-      // остальным — не победа
+      // Остальным — не победа
       for (const pid of Object.keys(s.players)) {
         if (pid !== best) s.players[pid].result = 'none';
       }
@@ -296,7 +311,7 @@ export class ColorReactionModule extends BaseGameModule {
     return { events, state: s };
   }
 
-  /** Завершить всю игру */
+  /** Завершить всю игру после всех раундов. */
   private finishGame(
     s: ColorReactionState,
     nowMs: number,
@@ -317,13 +332,16 @@ export class ColorReactionModule extends BaseGameModule {
     return { events, state: s };
   }
 
+  /**
+   * Сериализует состояние для отправки клиенту.
+   * Убирает серверные поля: sequence (будущие цвета), colorShownAt, reactions.
+   * Клиент не должен видеть будущие цвета — защита от читов.
+   */
   override serializeForClient(state: GameRoomState): GameRoomState {
     const s = state as ColorReactionState;
-    // Убираем серверные поля, которые клиент не должен видеть
     const { sequence, colorShownAt, reactions, ...rest } = s;
     return {
       ...rest,
-      // sequence не отправляем — это будущие цвета (защита от читов)
       currentColor: s.currentColor,
     } as unknown as GameRoomState;
   }
@@ -338,5 +356,15 @@ export class ColorReactionModule extends BaseGameModule {
       scores: { ...s.scores },
       winners: s.roundWinner ? [s.roundWinner] : [],
     };
+  }
+
+  /** Генерирует случайную последовательность цветов заданной длины. */
+  private randomSequence(length: number): PlayerColor[] {
+    return Array.from({ length }, () => this.randomColor());
+  }
+
+  /** Возвращает случайный цвет из доступных. */
+  private randomColor(): PlayerColor {
+    return PLAYER_COLORS[Math.floor(Math.random() * PLAYER_COLORS.length)];
   }
 }

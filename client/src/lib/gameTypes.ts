@@ -1,5 +1,6 @@
 /**
- * Клиентские типы (дублируют shared для удобства импорта без лишних зависимостей).
+ * Клиентские типы и конфигурация мини-игр.
+ * Дублируют типы из shared для удобства импорта без лишних зависимостей.
  */
 
 export type PlayerColor = 'red' | 'blue' | 'green' | 'yellow';
@@ -36,6 +37,10 @@ export interface GameModuleMeta {
   maxPlayers: number;
 }
 
+/**
+ * Список доступных мини-игр.
+ * Новая игра добавляется здесь и на сервере (server/src/games).
+ */
 export const GAMES: GameModuleMeta[] = [
   {
     id: 'color_reaction',
@@ -63,6 +68,9 @@ export const GAMES: GameModuleMeta[] = [
   },
 ];
 
+/**
+ * Цвета игроков в HEX-формате для отрисовки в интерфейсе.
+ */
 export const COLOR_HEX: Record<PlayerColor, string> = {
   red: '#ef4444',
   blue: '#3b82f6',
@@ -70,6 +78,9 @@ export const COLOR_HEX: Record<PlayerColor, string> = {
   yellow: '#eab308',
 };
 
+/**
+ * Русские названия цветов для отображения в интерфейсе.
+ */
 export const COLOR_NAME_RU: Record<PlayerColor, string> = {
   red: 'Красный',
   blue: 'Синий',
