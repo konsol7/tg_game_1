@@ -50,7 +50,7 @@ if [ ! -f "$CERT_PATH" ]; then
     --network host \
     certbot/certbot certonly \
     --standalone \
-    -d "${DOMAIN}" -d "www.${DOMAIN}" \
+    -d "${DOMAIN}" \
     --email "${CERTBOT_EMAIL:-admin@${DOMAIN}}" \
     --agree-tos --no-eff-email \
     --non-interactive
