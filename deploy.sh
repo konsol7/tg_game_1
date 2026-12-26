@@ -48,7 +48,8 @@ if [ ! -f "$CERT_PATH" ]; then
     -v "$(pwd)/certbot/conf:/etc/letsencrypt" \
     -v "$(pwd)/certbot/www:/var/www/certbot" \
     --network host \
-     certbot/certbot certonly \
+    certbot/certbot certonly \
+    --standalone \
     -d "${DOMAIN}" \
     --email "${CERTBOT_EMAIL:-admin@${DOMAIN}}" \
     --agree-tos --no-eff-email \
